@@ -1201,7 +1201,8 @@ setInterval(() => { if (currentUser) refreshPlayer(); }, 30000);
 </script>
 <script>
 window.db = db;
-window.QUESTS = QUESTS;
+window.QUESTS = QUESTS
+window.doQuest = doQuest;
 window.refreshPlayer = refreshPlayer;
 window.showToast = showToast;
 Object.defineProperty(window, 'currentPlayer', { get: () => currentPlayer });
