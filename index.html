@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0a0e27">
+<title>Fairy Guild RPG</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; margin: 0; padding: 0; }
+  :root {
+    --bg: #0a0e27;
+    --bg2: #141a3d;
+    --card: #1a2148;
+    --card2: #222a5c;
+    --gold: #d4af37;
+    --gold-lt: #f5d76e;
+    --crimson: #8b1a2b;
+    --crimson-lt: #c72e42;
+    --text: #e8e8f0;
+    --muted: #8b92b8;
+    --green: #2ecc71;
+    --blue: #3498db;
+    --purple: #9b59b6;
+    --orange: #e67e22;
+  }
+  html, body {
+    height: 100%;
+    overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: linear-gradient(135deg, #0a0e27 0%, #1a0f2e 50%, #2a0a1a 100%);
+    color: var(--text);
+    font-size: 15px;
+    -webkit-font-smoothing: antialiased;
+  }
+  #app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; max-width: 600px; margin: 0 auto; position: relative; }
+  
+  /* ===== AUTH SCREEN ===== */
+  #authScreen {
+    position: fixed; inset: 0; z-index: 100;
+    display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(135deg, #0a0e27 0%, #1a0f2e 50%, #2a0a1a 100%);
+    padding: 20px;
+    overflow-y: auto;
+  }
+  .auth-box {
+    width: 100%; max-width: 380px;
+    background: var(--card);
+    border: 2px solid var(--gold);
+    border-radius: 16px;
+    padding: 28px 22px;
+    box-shadow: 0 0 40px rgba(212,175,55,0.15);
+  }
+  .auth-box h1 {
+    text-align: center; font-size: 26px; margin-bottom: 6px;
+    background: linear-gradient(90deg, var(--gold-lt), var(--gold), var(--crimson-lt));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    background-clip: text;
+    font-weight: 800;
+  }
+  .auth-sub { text-align: center; color: var(--muted); font-size: 13px; margin-bottom: 22px; }
+  .auth-tabs { display: flex; gap: 8px; margin-bottom: 18px; }
+  .auth-tabs button {
+    flex: 1; padding: 10px; border-radius: 8px; border: 1px solid var(--gold);
+    background: transparent; color: var(--muted); font-weight: 600; font-size: 14px;
+    cursor: pointer; transition: all 0.2s;
+  }
+  .auth-tabs button.active { background: var(--gold); color: #0a0e27; }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+  .field input {
+    width: 100%; padding: 12px 14px; border-radius: 8px;
+    border: 1px solid #2a3468; background: var(--bg2); color: var(--text);
+    font-size: 16px; outline: none; transition: border 0.2s;
+  }
+  .field input:focus { border-color: var(--gold); }
+  .btn {
+    width: 100%; padding: 13px; border-radius: 8px; border: none;
+    font-weight: 700; font-size: 15px; cursor: pointer; transition: all 0.2s;
+    margin-top: 6px;
+  }
+  .btn-gold { background: linear-gradient(135deg, var(--gold-lt), var(--gold)); color: #0a0e27; }
+  .btn-gold:active { transform: scale(0.97); }
+  .btn-crimson { background: linear-gradient(135deg, var(--crimson-lt), var(--crimson)); color: #fff; }
+  .btn-blue { background: linear-gradient(135deg, #4a90e2, #2c5aa0); color: #fff; }
+  .btn-purple { background: linear-gradient(135deg, #9b59b6, #6c3483); color: #fff; }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .auth-msg { margin-top: 12px; font-size: 13px; text-align: center; min-height: 18px; }
+  .auth-msg.err { color: #ff6b6b; }
+  .auth-msg.ok { color: var(--green); }
+
+  /* ===== TOP BAR ===== */
+  #topBar {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 12px; padding-top: max(10px, env(safe-area-inset-top));
+    background: linear-gradient(180deg, rgba(20,26,61,0.98), rgba(20,26,61,0.9));
+    border-bottom: 1px solid rgba(212,175,55,0.3);
+    flex-shrink: 0;
+    backdrop-filter: blur(8px);
+  }
+  .avatar {
+    width: 42px; height: 42px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--crimson), var(--gold));
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px; font-weight: 800; color: #fff; flex-shrink: 0;
+    border: 2px solid var(--gold);
+  }
+  .profile-info { flex: 1; min-width: 0; }
+  .profile-name { font-weight: 700; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .profile-lvl { font-size: 11px; color: var(--gold-lt); }
+  .energy-bar { height: 4px; background: #2a3468; border-radius: 2px; margin-top: 4px; overflow: hidden; }
+  .energy-fill { height: 100%; background: linear-gradient(90deg, #2ecc71, #27ae60); transition: width 0.3s; }
+  .resources { display: flex; flex-direction: column; gap: 3px; align-items: flex-end; flex-shrink: 0; }
+  .res-item { font-size: 12px; font-weight: 700; display: flex; align-items: center; gap: 4px; }
+  .res-gold { color: var(--gold-lt); }
+  .res-gems { color: #7ecefd; }
+  .res-energy { color: var(--green); font-size: 10px; }
+  .logout-btn {
+    background: transparent; border: 1px solid var(--crimson-lt); color: var(--crimson-lt);
+    padding: 6px 10px; border-radius: 6px; font-size: 11px; font-weight: 600; cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  /* ===== CONTENT ===== */
+  #content { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 12px; -webkit-overflow-scrolling: touch; }
+  .screen { display: none; animation: fadeIn 0.25s; }
+  .screen.active { display: block; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  h2.section-title {
+    font-size: 18px; margin-bottom: 12px; padding-bottom: 8px;
+    border-bottom: 1px solid rgba(212,175,55,0.3);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .card {
+    background: var(--card); border: 1px solid rgba(212,175,55,0.35);
+    border-radius: 12px; padding: 14px; margin-bottom: 10px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.3);
+  }
+  .card-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .card-title { font-weight: 700; font-size: 15px; margin-bottom: 4px; }
+  .card-desc { font-size: 12px; color: var(--muted); line-height: 1.4; }
+  .card-meta { display: flex; gap: 10px; font-size: 12px; margin-top: 6px; color: var(--muted); flex-wrap: wrap; }
+  .card-meta span { color: var(--text); font-weight: 600; }
+  .btn-sm { padding: 8px 14px; border-radius: 8px; border: none; font-weight: 700; font-size: 13px; cursor: pointer; white-space: nowrap; transition: all 0.15s; }
+  .btn-sm:active { transform: scale(0.95); }
+  .btn-sm:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* rarity colors */
+  .rarity-common { border-left: 4px solid #95a5a6; }
+  .rarity-rare { border-left: 4px solid #3498db; }
+  .rarity-epic { border-left: 4px solid #9b59b6; }
+  .rarity-legendary { border-left: 4px solid #f39c12; box-shadow: 0 0 15px rgba(243,156,18,0.3); }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; }
+  .badge-common { background: #95a5a6; color: #fff; }
+  .badge-rare { background: #3498db; color: #fff; }
+  .badge-epic { background: #9b59b6; color: #fff; }
+  .badge-legendary { background: linear-gradient(135deg,#f39c12,#e67e22); color: #fff; }
+
+  /* stars */
+  .stars { color: var(--gold-lt); font-size: 13px; letter-spacing: 1px; }
+
+  /* guild list item */
+  .guild-item {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 10px 12px; background: var(--bg2); border-radius: 8px; margin-bottom: 8px;
+    border: 1px solid rgba(212,175,55,0.15);
+  }
+  .guild-item .name { font-weight: 700; font-size: 14px; }
+  .guild-item .desc { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+  /* chat */
+  #chatMessages {
+    display: flex; flex-direction: column; gap: 8px;
+    padding-bottom: 8px; min-height: 100px;
+  }
+  .chat-msg {
+    background: var(--card); border-radius: 10px; padding: 8px 12px;
+    border-left: 3px solid var(--gold);
+    animation: fadeIn 0.2s;
+  }
+  .chat-msg.own { border-left-color: var(--crimson-lt); background: rgba(139,26,43,0.2); }
+  .chat-author { font-weight: 700; font-size: 12px; color: var(--gold-lt); margin-bottom: 2px; }
+  .chat-text { font-size: 14px; line-height: 1.35; word-break: break-word; }
+  .chat-time { font-size: 10px; color: var(--muted); margin-top: 3px; }
+  #chatInputRow {
+    display: flex; gap: 8px; padding: 8px 0 4px;
+    position: sticky; bottom: 0; background: linear-gradient(180deg, transparent, var(--bg) 40%);
+  }
+  #chatInput {
+    flex: 1; padding: 12px 14px; border-radius: 24px;
+    border: 1px solid #2a3468; background: var(--bg2); color: var(--text);
+    font-size: 15px; outline: none;
+  }
+  #chatInput:focus { border-color: var(--gold); }
+  #chatSendBtn {
+    padding: 0 18px; border-radius: 24px; border: none;
+    background: linear-gradient(135deg, var(--gold-lt), var(--gold));
+    color: #0a0e27; font-weight: 800; font-size: 18px; cursor: pointer;
+  }
+
+  /* ===== BOTTOM NAV ===== */
+  #bottomNav {
+    display: flex; flex-shrink: 0;
+    background: rgba(20,26,61,0.98);
+    border-top: 1px solid rgba(212,175,55,0.3);
+    padding-bottom: max(4px, env(safe-area-inset-bottom));
+    backdrop-filter: blur(8px);
+  }
+  .nav-btn {
+    flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px;
+    padding: 8px 4px; background: transparent; border: none; color: var(--muted);
+    font-size: 10px; font-weight: 600; cursor: pointer; transition: color 0.2s;
+  }
+  .nav-btn .ico { font-size: 20px; line-height: 1; }
+  .nav-btn.active { color: var(--gold-lt); }
+  .nav-btn.active .ico { filter: drop-shadow(0 0 6px var(--gold)); }
+
+  /* toast */
+  #toast {
+    position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%) translateY(20px);
+    background: var(--card2); border: 1px solid var(--gold); color: var(--text);
+    padding: 10px 18px; border-radius: 24px; font-size: 13px; font-weight: 600;
+    opacity: 0; transition: all 0.3s; pointer-events: none; z-index: 200;
+    max-width: 90vw; text-align: center; box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  .empty { text-align: center; color: var(--muted); font-size: 13px; padding: 30px 10px; }
+  .loading { text-align: center; color: var(--muted); padding: 20px; font-size: 13px; }
+
+  /* modal for guild creation */
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 150;
+    display: flex; align-items: center; justify-content: center; padding: 20px;
+    backdrop-filter: blur(4px);
+  }
+  .modal-box {
+    background: var(--card); border: 2px solid var(--gold); border-radius: 16px;
+    padding: 22px; width: 100%; max-width: 360px;
+  }
+  .modal-box h3 { margin-bottom: 16px; color: var(--gold-lt); font-size: 18px; }
+  .modal-box .btn { margin-top: 10px; }
+</style>
+</head>
+<body>
+
+<!-- ===== AUTH ===== -->
+<div id="authScreen">
+  <div class="auth-box">
+    <h1>⚔️ Fairy Guild ⚔️</h1>
+    <div class="auth-sub">Онлайн-RPG о гильдиях магов</div>
+    <div class="auth-tabs">
+      <button id="tabLogin" class="active" onclick="switchAuthTab('login')">Вход</button>
+      <button id="tabReg" onclick="switchAuthTab('reg')">Регистрация</button>
+    </div>
+    <div class="field">
+      <label>Email</label>
+      <input type="email" id="authEmail" placeholder="you@example.com" autocomplete="email">
+    </div>
+    <div class="field">
+      <label>Пароль</label>
+      <input type="password" id="authPass" placeholder="••••••••" autocomplete="current-password">
+    </div>
+    <div class="field" id="usernameField" style="display:none;">
+      <label>Никнейм мага</label>
+      <input type="text" id="authUsername" placeholder="Например: Natsu" maxlength="20">
+    </div>
+    <button class="btn btn-gold" id="authSubmit" onclick="handleAuth()">Войти</button>
+    <div class="auth-msg" id="authMsg"></div>
+  </div>
+</div>
+
+<!-- ===== MAIN APP ===== -->
+<div id="app" style="display:none;">
+  <!-- TOP BAR -->
+  <div id="topBar">
+    <div class="avatar" id="avatarIcon">🧙</div>
+    <div class="profile-info">
+      <div class="profile-name" id="pName">—</div>
+      <div class="profile-lvl" id="pLevel">Ур. 1</div>
+      <div class="energy-bar"><div class="energy-fill" id="energyFill" style="width:100%"></div></div>
+    </div>
+    <div class="resources">
+      <div class="res-item res-gold">💰 <span id="pGold">0</span></div>
+      <div class="res-item res-gems">💎 <span id="pGems">0</span></div>
+      <div class="res-item res-energy">⚡ <span id="pEnergy">100</span>/<span id="pMaxEnergy">100</span></div>
+    </div>
+    <button class="logout-btn" onclick="handleLogout()">Выйти</button>
+  </div>
+
+  <!-- CONTENT -->
+  <div id="content">
+    <!-- GUILD SCREEN -->
+    <div class="screen active" id="screenGuild">
+      <h2 class="section-title">📜 Доска заказов</h2>
+      <div id="questsList"></div>
+      <h2 class="section-title" style="margin-top:20px;">🏰 Гильдии</h2>
+      <div id="guildsList"></div>
+      <button class="btn btn-crimson" style="margin-top:10px;" onclick="openCreateGuild()">➕ Создать гильдию</button>
+    </div>
+
+    <!-- HEROES SCREEN -->
+    <div class="screen" id="screenHeroes">
+      <h2 class="section-title">🧙 Мои маги</h2>
+      <div id="heroesList"><div class="loading">Загрузка...</div></div>
+    </div>
+
+    <!-- SUMMON SCREEN -->
+    <div class="screen" id="screenSummon">
+      <h2 class="section-title">✨ Призыв магов</h2>
+      <div class="card" style="text-align:center;">
+        <div style="font-size:56px; margin-bottom:10px;">🔮</div>
+        <div class="card-title" style="font-size:18px;">Магический портал</div>
+        <div class="card-desc" style="margin:8px 0 16px;">
+          Призовите случайного мага за <b style="color:#7ecefd;">50 💎</b>.
+          Если маг уже есть в отряде — он получит +1 звезду и больше мощи!
+        </div>
+        <button class="btn btn-purple" onclick="doSummon()" id="summonBtn">Призвать за 50 💎</button>
+      </div>
+      <div id="summonResult"></div>
+    </div>
+
+    <!-- CHAT SCREEN -->
+    <div class="screen" id="screenChat">
+      <h2 class="section-title">💬 Мировой чат</h2>
+      <div id="chatMessages"><div class="loading">Загрузка сообщений...</div></div>
+      <div id="chatInputRow">
+        <input id="chatInput" placeholder="Написать сообщение..." maxlength="500">
+        <button id="chatSendBtn" onclick="sendChat()">➤</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BOTTOM NAV -->
+  <div id="bottomNav">
+    <button class="nav-btn active" data-screen="screenGuild" onclick="switchScreen('screenGuild', this)">
+      <span class="ico">🏰</span><span>Гильдия</span>
+    </button>
+    <button class="nav-btn" data-screen="screenHeroes" onclick="switchScreen('screenHeroes', this)">
+      <span class="ico">🧙</span><span>Отряд</span>
+    </button>
+    <button class="nav-btn" data-screen="screenSummon" onclick="switchScreen('screenSummon', this)">
+      <span class="ico">✨</span><span>Призыв</span>
+    </button>
+    <button class="nav-btn" data-screen="screenChat" onclick="switchScreen('screenChat', this)">
+      <span class="ico">💬</span><span>Чат</span>
+    </button>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<!-- SUPABASE CDN -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+/* ============================================================
+   КОНФИГУРАЦИЯ SUPABASE — ЗАМЕНИТЕ НА СВОИ КЛЮЧИ!
+   ============================================================ */
+const SUPABASE_URL = 'https://ydvtiopacnfgdpbnfgde.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_AllE4zMjgHd-bqPQla_p2w_O';
+
+/* ============================================================
+   ИНИЦИАЛИЗАЦИЯ
+   ============================================================ */
+const { createClient } = supabase;
+const db = createClient(SUPABASE_URL, SUPABASE_KEY, {
+  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
+});
+
+let currentPlayer = null;
+let currentUser = null;
+let chatChannel = null;
+let currentAuthMode = 'login';
+let realtimeChannel = null;
+
+/* ============================================================
+   ГЛОБАЛЬНЫЕ ДАННЫЕ
+   ============================================================ */
+const QUESTS = [
+  { id: 'q1', name: 'Охота на монстров', desc: 'Очистить окрестности от слабых монстров', energy: 10, gold: 150, xp: 40, emoji: '🐺' },
+  { id: 'q2', name: 'Сопровождение каравана', desc: 'Защитить торговцев в пути', energy: 10, gold: 200, xp: 55, emoji: '🐴' },
+  { id: 'q3', name: 'Подземелье теней', desc: 'Исследовать древние руины', energy: 10, gold: 300, xp: 80, emoji: '🏚️' },
+  { id: 'q4', name: 'Битва с драконом', desc: 'Сразить молодого дракона', energy: 10, gold: 500, xp: 150, emoji: '🐉' },
+  { id: 'q5', name: 'Турнир магов', desc: 'Победить в магическом турнире', energy: 10, gold: 400, xp: 120, emoji: '⚔️' },
+];
+
+const SUMMON_POOL = [
+  { hero_key: 'flame_dragon', name: 'Огненный Убийца Драконов', rarity: 'rare', basePower: 150, emoji: '🔥' },
+  { hero_key: 'ice_make', name: 'Ледяной Маг', rarity: 'rare', basePower: 140, emoji: '❄️' },
+  { hero_key: 'celestial', name: 'Небесный Маг', rarity: 'epic', basePower: 220, emoji: '⭐' },
+  { hero_key: 'requip', name: 'Мастер Перевоплощения', rarity: 'epic', basePower: 230, emoji: '🗡️' },
+  { hero_key: 'titan', name: 'Титан-Маг', rarity: 'rare', basePower: 160, emoji: '🪨' },
+  { hero_key: 'shadow', name: 'Маг Теней', rarity: 'epic', basePower: 210, emoji: '🌑' },
+  { hero_key: 'lightning', name: 'Громовой Убийца', rarity: 'legendary', basePower: 350, emoji: '⚡' },
+  { hero_key: 'phoenix', name: 'Маг Феникса', rarity: 'legendary', basePower: 380, emoji: '🦅' },
+  { hero_key: 'nature', name: 'Друид Природы', rarity: 'common', basePower: 90, emoji: '🌿' },
+  { hero_key: 'water', name: 'Водный Маг', rarity: 'common', basePower: 95, emoji: '💧' },
+];
+
+const RARITY_WEIGHTS = { common: 50, rare: 30, epic: 15, legendary: 5 };
+const RARITY_STARS = { common: 1, rare: 2, epic: 3, legendary: 4 };
+
+/* ============================================================
+   УТИЛИТЫ
+   ============================================================ */
+function showToast(msg, ms = 2200) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(t._tid);
+  t._tid = setTimeout(() => t.classList.remove('show'), ms);
+}
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function starsStr(n) {
+  return '★'.repeat(Math.max(0, Math.min(5, n))) + '☆'.repeat(Math.max(0, 5 - n));
+}
+
+function timeAgo(iso) {
+  const d = new Date(iso);
+  const diff = Math.floor((Date.now() - d.getTime()) / 1000);
+  if (diff < 60) return 'только что';
+  if (diff < 3600) return Math.floor(diff / 60) + ' мин назад';
+  if (diff < 86400) return Math.floor(diff / 3600) + ' ч назад';
+  return Math.floor(diff / 86400) + ' дн назад';
+}
+
+/* ============================================================
+   AUTH
+   ============================================================ */
+function switchAuthTab(mode) {
+  currentAuthMode = mode;
+  document.getElementById('tabLogin').classList.toggle('active', mode === 'login');
+  document.getElementById('tabReg').classList.toggle('active', mode === 'reg');
+  document.getElementById('usernameField').style.display = mode === 'reg' ? 'block' : 'none';
+  document.getElementById('authSubmit').textContent = mode === 'reg' ? 'Зарегистрироваться' : 'Войти';
+  document.getElementById('authMsg').textContent = '';
+}
+
+async function handleAuth() {
+  const email = document.getElementById('authEmail').value.trim();
+  const pass = document.getElementById('authPass').value;
+  const uname = document.getElementById('authUsername').value.trim();
+  const msg = document.getElementById('authMsg');
+  const btn = document.getElementById('authSubmit');
+
+  msg.className = 'auth-msg';
+  if (!email || !pass) { msg.textContent = 'Введите email и пароль'; msg.classList.add('err'); return; }
+  if (currentAuthMode === 'reg' && (!uname || uname.length < 3)) {
+    msg.textContent = 'Никнейм минимум 3 символа'; msg.classList.add('err'); return;
+  }
+
+  btn.disabled = true;
+  msg.textContent = 'Подключение...';
+
+  try {
+    if (currentAuthMode === 'login') {
+      const { error } = await db.auth.signInWithPassword({ email, password: pass });
+      if (error) throw error;
+      msg.textContent = 'Вход...';
+    } else {
+      const { data, error } = await db.auth.signUp({ email, password: pass });
+      if (error) throw error;
+      if (!data.user) throw new Error('Не удалось создать аккаунт');
+      // Проверяем, не занят ли никнейм
+      const { data: existing } = await db.from('players').select('id').eq('username', uname).maybeSingle();
+      if (existing) {
+        msg.textContent = 'Никнейм уже занят';
+        msg.classList.add('err');
+        await db.auth.signOut();
+        btn.disabled = false;
+        return;
+      }
+      // Создаём игрока
+      const { error: pErr } = await db.from('players').insert({
+        id: data.user.id,
+        username: uname,
+        level: 1,
+        xp: 0,
+        gold: 1000,
+        gems: 100,
+        energy: 100,
+        max_energy: 100,
+        last_seen: new Date().toISOString()
+      });
+      if (pErr) throw pErr;
+      // Выдаём стартового мага
+      const { error: hErr } = await db.from('heroes').insert({
+        player_id: data.user.id,
+        hero_key: 'flame_dragon',
+        name: 'Огненный Убийца Драконов',
+        rarity: 'rare',
+        level: 1,
+        stars: 2,
+        power: 150,
+        is_unlocked: true
+      });
+      if (hErr) console.warn('hero insert:', hErr);
+      msg.textContent = 'Аккаунт создан! Входим...';
+      await db.auth.signInWithPassword({ email, password: pass });
+    }
+    await enterGame();
+  } catch (e) {
+    console.error(e);
+    msg.textContent = e.message || 'Ошибка';
+    msg.classList.add('err');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function handleLogout() {
+  if (realtimeChannel) { try { await db.removeChannel(realtimeChannel); } catch(e){} realtimeChannel = null; }
+  await db.auth.signOut();
+  currentPlayer = null;
+  currentUser = null;
+  document.getElementById('app').style.display = 'none';
+  document.getElementById('authScreen').style.display = 'flex';
+}
+
+/* ============================================================
+   GAME ENTRY
+   ============================================================ */
+async function enterGame() {
+  const { data: { user } } = await db.auth.getUser();
+  if (!user) return;
+  currentUser = user;
+
+  const { data: player, error } = await db.from('players').select('*').eq('id', user.id).single();
+  if (error || !player) {
+    console.error('player load error', error);
+    showToast('Ошибка загрузки профиля');
+    return;
+  }
+  currentPlayer = player;
+
+  document.getElementById('authScreen').style.display = 'none';
+  document.getElementById('app').style.display = 'flex';
+  renderProfile();
+  switchScreen('screenGuild', document.querySelector('.nav-btn[data-screen="screenGuild"]'));
+  await refreshAll();
+  await updateLastSeen();
+}
+
+function renderProfile() {
+  const p = currentPlayer;
+  if (!p) return;
+  document.getElementById('pName').textContent = p.username || 'Маг';
+  document.getElementById('pLevel').textContent = 'Ур. ' + p.level;
+  document.getElementById('pGold').textContent = p.gold;
+  document.getElementById('pGems').textContent = p.gems;
+  document.getElementById('pEnergy').textContent = p.energy;
+  document.getElementById('pMaxEnergy').textContent = p.max_energy;
+  const pct = Math.max(0, Math.min(100, (p.energy / p.max_energy) * 100));
+  document.getElementById('energyFill').style.width = pct + '%';
+  document.getElementById('avatarIcon').textContent = p.username ? p.username[0].toUpperCase() : '🧙';
+}
+
+async function refreshPlayer() {
+  const { data } = await db.from('players').select('*').eq('id', currentUser.id).single();
+  if (data) { currentPlayer = data; renderProfile(); }
+}
+
+async function updateLastSeen() {
+  try {
+    await db.from('players').update({ last_seen: new Date().toISOString() }).eq('id', currentUser.id);
+  } catch (e) {}
+}
+
+/* ============================================================
+   NAVIGATION
+   ============================================================ */
+function switchScreen(id, btn) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  if (id === 'screenHeroes') loadHeroes();
+  if (id === 'screenChat') { loadChat(); subscribeChat(); }
+  if (id === 'screenGuild') loadGuilds();
+}
+
+async function refreshAll() {
+  await Promise.all([refreshPlayer(), loadHeroes(), loadGuilds()]);
+  renderQuests();
+}
+
+/* ============================================================
+   QUESTS
+   ============================================================ */
+function renderQuests() {
+  const el = document.getElementById('questsList');
+  el.innerHTML = QUESTS.map(q => {
+    const canDo = currentPlayer && currentPlayer.energy >= q.
+
