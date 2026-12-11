@@ -276,8 +276,7 @@
     }
   }
 
-  async function finishBattle(won) {
-    battleState.over = true;
+    async function finishBattle(won) {
     battleState.over = true;
     const q = battleState.quest;
     const p = window.currentPlayer;
@@ -290,16 +289,30 @@
     }
     await window.db.from('players').update({ energy: newEnergy, xp: newXp, level: newLevel, gold: newGold, last_seen: new Date().toISOString() }).eq('id', window.currentUser.id);
     if (won && newLevel > p.level) log(`<b style="color:#f5d76e;">🎉 Новый уровень: ${newLevel}!</b>`);
+
+    let dropText = '';
+    if (won && typeof addRewardsToPlayer === 'function') {
+      const isBoss = q.id === 'q4' || q.id === 'q5';
+      const loot = [
+        { id: 'magic_ore', name: '💎 Магический осколок', rarity: 'common', qty: 1, desc: 'Добыча за выполнение задания' }
+      ];
+      if (isBoss) {
+        loot.push({ id: 'boss_relic', name: '👑 Реликвия Босса', rarity: 'epic', qty: 1, desc: 'Редкий трофей за победу над сильным врагом' });
+      }
+      await addRewardsToPlayer({ items: loot });
+      dropText = isBoss ? '<br><span style="color:#d6a2ff;">🎒 В рюкзак: 💎 Магический осколок и 👑 Реликвия Босса!</span>' : '<br><span style="color:#7ecefd;">🎒 В рюкзак: 💎 Магический осколок!</span>';
+    }
+
     const resultBox = document.getElementById('battleResult');
     if (resultBox) resultBox.style.display = 'block';
     document.getElementById('battleResultText').innerHTML = won ? '<span style="color:#2ecc71;">🏆 ПОБЕДА!</span>' : '<span style="color:#ff6b6b;">💀 ПОРАЖЕНИЕ</span>';
-    document.getElementById('battleResultRewards').innerHTML = won ? `💰 +${q.gold} золота &nbsp; ✨ +${q.xp} XP &nbsp; ⚡ -${q.energy} энергии` : `Награда не получена. ⚡ -${q.energy} энергии`;
+    document.getElementById('battleResultRewards').innerHTML = won ? `💰 +${q.gold} золота &nbsp; ✨ +${q.xp} XP &nbsp; ⚡ -${q.energy} энергии${dropText}` : `Награда не получена. ⚡ -${q.energy} энергии`;
     document.getElementById('battleCloseBtn').style.display = 'inline-block';
     if (typeof window.refreshPlayer === 'function') await window.refreshPlayer();
     updateEnergyButtonVisibility();
   }
 
-    function init() {
+  function init() {
     injectEnergyButton();
     document.addEventListener('click', function (e) {
       const btn = e.target.closest('button');
