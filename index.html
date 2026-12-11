@@ -594,5 +594,610 @@ async function refreshAll() {
 function renderQuests() {
   const el = document.getElementById('questsList');
   el.innerHTML = QUESTS.map(q => {
-    const canDo = currentPlayer && currentPlayer.energy >= q.
+        const canDo = currentPlayer && currentPlayer.energy >= q.energy;
+    return `
+      <div class="card">
+        <div class="card-row">
+          <div style="flex:1;min-width:0;">
+            <div class="card-title">${q.emoji} ${esc(q.name)}</div>
+            <div class="card-desc">${esc(q.desc)}</div>
+            <div class="card-meta">
+              <span>⚡ ${q.energy}</span>
+              <span style="color:var(--gold-lt);">💰 +${q.gold}</span>
+              <span style="color:#7ecefd;">✨ +${q.xp} XP</span>
+            </div>
+          </div>
+          <button class="btn-sm btn-gold" ${canDo ? '' : 'disabled'} onclick="doQuest('${q.id}')">Выполнить</button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
 
+async function doQuest(questId) {
+  const q = QUESTS.find(x => x.id === questId);
+  if (!q || !currentPlayer) return;
+  if (currentPlayer.energy < q.energy) { showToast('Недостаточно энергии ⚡'); return; }
+
+  const newEnergy = currentPlayer.energy - q.energy;
+  let newXp = currentPlayer.xp + q.xp;
+  let newLevel = currentPlayer.level;
+  let newGold = currentPlayer.gold + q.gold;
+
+  // простая система уровней: нужно 100 * level XP на следующий
+  while (newXp >= newLevel * 100) {
+    newXp -= newLevel * 100;
+    newLevel++;
+  }
+
+  const { error } = await db.from('players').update({
+    energy: newEnergy,
+    xp: newXp,
+    level: newLevel,
+    gold: newGold,
+    last_seen: new Date().toISOString()
+  }).eq('id', currentUser.id);
+
+  if (error) { showToast('Ошибка сохранения'); console.error(error); return; }
+
+  if (newLevel > currentPlayer.level) showToast(`🎉 Новый уровень: ${newLevel}!`);
+  else showToast(`Задание выполнено! +${q.gold} 💰, +${q.xp} XP`);
+
+  await refreshPlayer();
+  renderQuests();
+}
+
+/* ============================================================
+   GUILDS
+   ============================================================ */
+async function loadGuilds() {
+  const el = document.getElementById('guildsList');
+  el.innerHTML = '<div class="loading">Загрузка гильдий...</div>';
+  const { data, error } = await db.from('guilds').select('*').order('created_at', { ascending: false }).limit(50);
+  if (error) { el.innerHTML = '<div class="empty">Ошибка загрузки гильдий</div>'; return; }
+  if (!data || !data.length) { el.innerHTML = '<div class="empty">Пока нет гильдий. Создайте первую!</div>'; return; }
+
+  el.innerHTML = data.map(g => {
+    const isMine = currentPlayer && currentPlayer.guild_id === g.id;
+    return `
+      <div class="guild-item">
+        <div style="min-width:0;flex:1;">
+          <div class="name">${esc(g.name)}</div>
+          <div class="desc">${esc(g.description || 'Без описания')}</div>
+        </div>
+        ${isMine
+          ? `<span class="badge badge-rare" style="background:var(--green);">Моя</span>`
+          : `<button class="btn-sm btn-blue" onclick="joinGuild(${g.id})">Вступить</button>`}
+      </div>
+    `;
+  }).join('');
+}
+
+async function joinGuild(guildId) {
+  if (!currentPlayer) return;
+  if (currentPlayer.guild_id === guildId) { showToast('Вы уже в этой гильдии'); return; }
+  const { error } = await db.from('players').update({ guild_id: guildId }).eq('id', currentUser.id);
+  if (error) { showToast('Ошибка вступления'); return; }
+  showToast('Вы вступили в гильдию! 🏰');
+  await refreshPlayer();
+  await loadGuilds();
+}
+
+function openCreateGuild() {
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-overlay';
+  overlay.innerHTML = `
+    <div class="modal-box">
+      <h3>🏰 Создать гильдию</h3>
+      <div class="field">
+        <label>Название</label>
+        <input id="guildNameInput" maxlength="40" placeholder="Например: Fairy Tail">
+      </div>
+      <div class="field">
+        <label>Описание</label>
+        <input id="guildDescInput" maxlength="120" placeholder="Кратко о гильдии">
+      </div>
+      <button class="btn btn-gold" onclick="createGuild()">Создать</button>
+      <button class="btn btn-crimson" onclick="closeModal()">Отмена</button>
+    </div>
+  `;
+  overlay.id = 'guildModal';
+  overlay.addEventListener('click', e => { if (e.target === overlay) closeModal(); });
+  document.body.appendChild(overlay);
+}
+
+function closeModal() {
+  const m = document.getElementById('guildModal');
+  if (m) m.remove();
+}
+
+async function createGuild() {
+  const name = document.getElementById('guildNameInput').value.trim();
+  const desc = document.getElementById('guildDescInput').value.trim();
+  if (name.length < 2) { showToast('Название минимум 2 символа'); return; }
+
+  const { data, error } = await db.from('guilds').insert({
+    name,
+    description: desc || null
+  }).select().single();
+
+  if (error) {
+    if (error.code === '23505') showToast('Такая гильдия уже существует');
+    else showToast('Ошибка создания: ' + error.message);
+    return;
+  }
+
+  await db.from('players').update({ guild_id: data.id }).eq('id', currentUser.id);
+  closeModal();
+  showToast('Гильдия создана! 🏰');
+  await refreshPlayer();
+  await loadGuilds();
+}
+
+/* ============================================================
+   HEROES
+   ============================================================ */
+async function loadHeroes() {
+  const el = document.getElementById('heroesList');
+  el.innerHTML = '<div class="loading">Загрузка магов...</div>';
+  const { data, error } = await db.from('heroes')
+    .select('*')
+    .eq('player_id', currentUser.id)
+    .eq('is_unlocked', true)
+    .order('power', { ascending: false });
+
+  if (error) { el.innerHTML = '<div class="empty">Ошибка загрузки магов</div>'; return; }
+  if (!data || !data.length) { el.innerHTML = '<div class="empty">У вас пока нет магов. Призовите в разделе «Призыв»!</div>'; return; }
+
+  el.innerHTML = data.map(h => {
+    const canUpgrade = currentPlayer && currentPlayer.gold >= 200;
+    const emoji = (SUMMON_POOL.find(x => x.hero_key === h.hero_key) || {}).emoji || '🧙';
+    return `
+      <div class="card rarity-${h.rarity}">
+        <div class="card-row">
+          <div style="flex:1;min-width:0;">
+            <div class="card-title">${emoji} ${esc(h.name)}</div>
+            <div style="margin:4px 0;">
+              <span class="badge badge-${h.rarity}">${h.rarity}</span>
+              <span class="stars" style="margin-left:8px;">${starsStr(h.stars)}</span>
+            </div>
+            <div class="card-meta">
+              <span>Ур. ${h.level}</span>
+              <span>⚔️ ${h.power}</span>
+            </div>
+          </div>
+          <button class="btn-sm btn-gold" ${canUpgrade ? '' : 'disabled'} onclick="upgradeHero(${h.id})">Улучшить<br><small>200 💰</small></button>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+async function upgradeHero(heroId) {
+  if (!currentPlayer || currentPlayer.gold < 200) { showToast('Нужно 200 золота 💰'); return; }
+
+  const { data: hero } = await db.from('heroes').select('*').eq('id', heroId).single();
+  if (!hero || hero.player_id !== currentUser.id) { showToast('Маг не найден'); return; }
+
+  const newLevel = hero.level + 1;
+  const newPower = hero.power + 20 + hero.stars * 5;
+
+  const { error: hErr } = await db.from('heroes').update({
+    level: newLevel,
+    power: newPower
+  }).eq('id', heroId);
+
+  if (hErr) { showToast('Ошибка улучшения'); return; }
+
+  const { error: pErr } = await db.from('players').update({
+    gold: currentPlayer.gold - 200
+  }).eq('id', currentUser.id);
+
+  if (pErr) { showToast('Ошибка списания золота'); return; }
+
+  showToast(`✨ ${hero.name} улучшен до ур. ${newLevel}!`);
+  await refreshPlayer();
+  await loadHeroes();
+}
+
+/* ============================================================
+   SUMMON
+   ============================================================ */
+function pickRandomHero() {
+  const total = Object.values(RARITY_WEIGHTS).reduce((a, b) => a + b, 0);
+  let r = Math.random() * total;
+  let chosenRarity = 'common';
+  for (const [rar, w] of Object.entries(RARITY_WEIGHTS)) {
+    if (r < w) { chosenRarity = rar; break; }
+    r -= w;
+  }
+  const pool = SUMMON_POOL.filter(h => h.rarity === chosenRarity);
+  const hero = pool[Math.floor(Math.random() * pool.length)] || SUMMON_POOL[0];
+  return hero;
+}
+
+async function doSummon() {
+  if (!currentPlayer || currentPlayer.gems < 50) { showToast('Нужно 50 кристаллов 💎'); return; }
+  const btn = document.getElementById('summonBtn');
+  btn.disabled = true;
+  btn.textContent = 'Призыв...';
+
+  try {
+    const hero = pickRandomHero();
+
+    // Проверяем, есть ли уже такой маг
+    const { data: existing } = await db.from('heroes')
+      .select('*')
+      .eq('player_id', currentUser.id)
+      .eq('hero_key', hero.hero_key)
+      .maybeSingle();
+
+    let resultHtml;
+    if (existing) {
+      const newStars = Math.min(5, existing.stars + 1);
+      const newPower = existing.power + hero.basePower;
+      const { error } = await db.from('heroes').update({
+        stars: newStars,
+        power: newPower,
+        level: existing.level
+      }).eq('id', existing.id);
+      if (error) throw error;
+      resultHtml = `
+        <div class="card rarity-${hero.rarity}" style="text-align:center;margin-top:12px;">
+          <div style="font-size:44px;">${hero.emoji}</div>
+          <div class="card-title">${esc(hero.name)}</div>
+          <div class="card-desc" style="color:var(--green);font-weight:700;margin-top:6px;">
+            ⭐ +1 звезда! Теперь ${newStars}★
+          </div>
+          <div class="card-desc">Мощь: ${newPower}</div>
+        </div>`;
+    } else {
+      const { error } = await db.from('heroes').insert({
+        player_id: currentUser.id,
+        hero_key: hero.hero_key,
+        name: hero.name,
+        rarity: hero.rarity,
+        level: 1,
+        stars: RARITY_STARS[hero.rarity] || 1,
+        power: hero.basePower,
+        is_unlocked: true
+      });
+      if (error) throw error;
+      resultHtml = `
+        <div class="card rarity-${hero.rarity}" style="text-align:center;margin-top:12px;">
+          <div style="font-size:44px;">${hero.emoji}</div>
+          <div class="card-title">${esc(hero.name)}</div>
+          <div style="margin:6px 0;"><span class="badge badge-${hero.rarity}">${hero.rarity}</span></div>
+          <div class="card-desc" style="color:var(--gold-lt);font-weight:700;">✨ Новый маг призван!</div>
+          <div class="card-desc">Мощь: ${hero.basePower}</div>
+        </div>`;
+    }
+
+    // списываем кристаллы
+    const { error: pErr } = await db.from('players').update({
+      gems: currentPlayer.gems - 50
+    }).eq('id', currentUser.id);
+    if (pErr) throw pErr;
+
+    document.getElementById('summonResult').innerHTML = resultHtml;
+    showToast('Призыв успешен! ✨');
+    await refreshPlayer();
+    await loadHeroes();
+  } catch (e) {
+    console.error(e);
+    showToast('Ошибка призыва');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Призвать за 50 💎';
+  }
+}
+
+/* ============================================================
+   CHAT
+   ============================================================ */
+async function loadChat() {
+  const el = document.getElementById('chatMessages');
+  if (!el.dataset.loaded) el.innerHTML = '<div class="loading">Загрузка сообщений...</div>';
+
+  const { data, error } = await db.from('chat_messages')
+    .select('id, player_id, message, created_at, players(username)')
+    .eq('channel', 'global')
+    .order('created_at', { ascending: false })
+    .limit(30);
+
+  if (error) { el.innerHTML = '<div class="empty">Ошибка загрузки чата</div>'; return; }
+
+  const msgs = (data || []).reverse();
+  el.dataset.loaded = '1';
+
+  if (!msgs.length) { el.innerHTML = '<div class="empty">Сообщений пока нет. Напишите первым!</div>'; return; }
+
+  el.innerHTML = msgs.map(m => {
+    const author = (m.players && m.players.username) ? m.players.username : 'Маг';
+    const own = m.player_id === currentUser.id;
+    return `
+      <div class="chat-msg ${own ? 'own' : ''}">
+        <div class="chat-author">${own ? 'Вы' : esc(author)}</div>
+        <div class="chat-text">${esc(m.message)}</div>
+        <div class="chat-time">${timeAgo(m.created_at)}</div>
+      </div>
+    `;
+  }).join('');
+
+  el.scrollTop = el.scrollHeight;
+}
+
+function subscribeChat() {
+  if (realtimeChannel) return;
+  realtimeChannel = db.channel('chat_global')
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_messages' }, async (payload) => {
+      const row = payload.new;
+      if (row.channel !== 'global') return;
+      // подгружаем имя автора
+      let author = 'Маг';
+      if (row.player_id === currentUser.id) author = 'Вы';
+      else {
+        const { data } = await db.from('players').select('username').eq('id', row.player_id).maybeSingle();
+        if (data) author = data.username;
+      }
+      const el = document.getElementById('chatMessages');
+      if (el.querySelector('.empty')) el.innerHTML = '';
+      const own = row.player_id === currentUser.id;
+      const div = document.createElement('div');
+      div.className = 'chat-msg ' + (own ? 'own' : '');
+      div.innerHTML = `
+        <div class="chat-author">${esc(author)}</div>
+        <div class="chat-text">${esc(row.message)}</div>
+        <div class="chat-time">только что</div>
+      `;
+      el.appendChild(div);
+      el.scrollTop = el.scrollHeight;
+    })
+    .subscribe();
+}
+
+async function sendChat() {
+  const input = document.getElementById('chatInput');
+  const text = input.value.trim();
+  if (!text) return;
+  if (text.length > 500) { showToast('Слишком длинное сообщение'); return; }
+
+  input.disabled = true;
+  const { error } = await db.from('chat_messages').insert({
+    player_id: currentUser.id,
+    guild_id: currentPlayer.guild_id || null,
+    channel: 'global',
+    message: text
+  });
+  input.disabled = false;
+
+  if (error) {
+    console.error(error);
+    showToast('Ошибка отправки');
+    return;
+  }
+  input.value = '';
+  input.focus();
+}
+
+// отправка по Enter
+document.addEventListener('DOMContentLoaded', () => {
+  const ci = document.getElementById('chatInput');
+  if (ci) ci.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); sendChat(); }
+  });
+});
+
+/* ============================================================
+   СТАРТ
+   ============================================================ */
+(async function init() {
+  try {
+    // проверяем уже существующую сессию
+    const { data: { session } } = await db.auth.getSession();
+    if (session && session.user) {
+      await enterGame();
+    }
+  } catch (e) {
+    console.error('init error', e);
+  }
+})();
+
+/* авто-обновление last_seen раз в 60 секунд */
+setInterval(() => {
+  if (currentUser) updateLastSeen();
+}, 60000);
+
+/* периодическое обновление энергии (визуально — просто перечитываем профиль) */
+setInterval(() => {
+  if (currentUser) refreshPlayer();
+}, 30000);
+</script>
+</body>
+</html>
+async function doSummon() {
+  if (!currentPlayer || currentPlayer.gems < 50) { showToast('Нужно 50 кристаллов 💎'); return; }
+  const btn = document.getElementById('summonBtn');
+  btn.disabled = true;
+  btn.textContent = 'Призыв...';
+
+  try {
+    const hero = pickRandomHero();
+
+    const { data: existing } = await db.from('heroes')
+      .select('*')
+      .eq('player_id', currentUser.id)
+      .eq('hero_key', hero.hero_key)
+      .maybeSingle();
+
+    let resultHtml;
+    if (existing) {
+      const newStars = Math.min(5, existing.stars + 1);
+      const newPower = existing.power + hero.basePower;
+      const { error } = await db.from('heroes').update({
+        stars: newStars,
+        power: newPower
+      }).eq('id', existing.id);
+      if (error) throw error;
+      resultHtml = `
+        <div class="card rarity-${hero.rarity}" style="text-align:center;margin-top:12px;">
+          <div style="font-size:44px;">${hero.emoji}</div>
+          <div class="card-title">${esc(hero.name)}</div>
+          <div class="card-desc" style="color:var(--green);font-weight:700;margin-top:6px;">
+            ⭐ +1 звезда! Теперь ${newStars}★
+          </div>
+          <div class="card-desc">Мощь: ${newPower}</div>
+        </div>`;
+    } else {
+      const { error } = await db.from('heroes').insert({
+        player_id: currentUser.id,
+        hero_key: hero.hero_key,
+        name: hero.name,
+        rarity: hero.rarity,
+        level: 1,
+        stars: RARITY_STARS[hero.rarity] || 1,
+        power: hero.basePower,
+        is_unlocked: true
+      });
+      if (error) throw error;
+      resultHtml = `
+        <div class="card rarity-${hero.rarity}" style="text-align:center;margin-top:12px;">
+          <div style="font-size:44px;">${hero.emoji}</div>
+          <div class="card-title">${esc(hero.name)}</div>
+          <div style="margin:6px 0;"><span class="badge badge-${hero.rarity}">${hero.rarity}</span></div>
+          <div class="card-desc" style="color:var(--gold-lt);font-weight:700;">✨ Новый маг призван!</div>
+          <div class="card-desc">Мощь: ${hero.basePower}</div>
+        </div>`;
+    }
+
+    const { error: pErr } = await db.from('players').update({
+      gems: currentPlayer.gems - 50
+    }).eq('id', currentUser.id);
+    if (pErr) throw pErr;
+
+    document.getElementById('summonResult').innerHTML = resultHtml;
+    showToast('Призыв успешен! ✨');
+    await refreshPlayer();
+    await loadHeroes();
+  } catch (e) {
+    console.error(e);
+    showToast('Ошибка призыва');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Призвать за 50 💎';
+  }
+}
+
+/* ============================================================
+   ЧАТ (Supabase Realtime)
+   ============================================================ */
+async function loadChat() {
+  const el = document.getElementById('chatMessages');
+  if (!el.dataset.loaded) el.innerHTML = '<div class="loading">Загрузка сообщений...</div>';
+
+  const { data, error } = await db.from('chat_messages')
+    .select('id, player_id, message, created_at, players(username)')
+    .eq('channel', 'global')
+    .order('created_at', { ascending: false })
+    .limit(30);
+
+  if (error) { el.innerHTML = '<div class="empty">Ошибка загрузки чата</div>'; return; }
+
+  const msgs = (data || []).reverse();
+  el.dataset.loaded = '1';
+
+  if (!msgs.length) { el.innerHTML = '<div class="empty">Сообщений пока нет. Напишите первым!</div>'; return; }
+
+  el.innerHTML = msgs.map(m => {
+    const author = (m.players && m.players.username) ? m.players.username : 'Маг';
+    const own = m.player_id === currentUser.id;
+    return `
+      <div class="chat-msg ${own ? 'own' : ''}">
+        <div class="chat-author">${own ? 'Вы' : esc(author)}</div>
+        <div class="chat-text">${esc(m.message)}</div>
+        <div class="chat-time">${timeAgo(m.created_at)}</div>
+      </div>
+    `;
+  }).join('');
+
+  el.scrollTop = el.scrollHeight;
+}
+
+function subscribeChat() {
+  if (realtimeChannel) return;
+  realtimeChannel = db.channel('chat_global')
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_messages' }, async (payload) => {
+      const row = payload.new;
+      if (row.channel !== 'global') return;
+      let author = 'Маг';
+      if (row.player_id === currentUser.id) author = 'Вы';
+      else {
+        const { data } = await db.from('players').select('username').eq('id', row.player_id).maybeSingle();
+        if (data) author = data.username;
+      }
+      const el = document.getElementById('chatMessages');
+      if (el.querySelector('.empty') || el.querySelector('.loading')) el.innerHTML = '';
+      const own = row.player_id === currentUser.id;
+      const div = document.createElement('div');
+      div.className = 'chat-msg ' + (own ? 'own' : '');
+      div.innerHTML = `
+        <div class="chat-author">${esc(author)}</div>
+        <div class="chat-text">${esc(row.message)}</div>
+        <div class="chat-time">только что</div>
+      `;
+      el.appendChild(div);
+      el.scrollTop = el.scrollHeight;
+    })
+    .subscribe();
+}
+
+async function sendChat() {
+  const input = document.getElementById('chatInput');
+  const text = input.value.trim();
+  if (!text) return;
+  if (text.length > 500) { showToast('Слишком длинное сообщение'); return; }
+
+  input.disabled = true;
+  const { error } = await db.from('chat_messages').insert({
+    player_id: currentUser.id,
+    guild_id: currentPlayer.guild_id || null,
+    channel: 'global',
+    message: text
+  });
+  input.disabled = false;
+
+  if (error) { console.error(error); showToast('Ошибка отправки'); return; }
+  input.value = '';
+  input.focus();
+}
+
+/* отправка по Enter */
+document.addEventListener('DOMContentLoaded', () => {
+  const ci = document.getElementById('chatInput');
+  if (ci) ci.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); sendChat(); }
+  });
+});
+
+/* ============================================================
+   ИНИЦИАЛИЗАЦИЯ ПРИ ЗАГРУЗКЕ
+   ============================================================ */
+(async function init() {
+  try {
+    const { data: { session } } = await db.auth.getSession();
+    if (session && session.user) {
+      await enterGame();
+    }
+  } catch (e) {
+    console.error('init error', e);
+  }
+})();
+
+/* авто-обновление last_seen */
+setInterval(() => { if (currentUser) updateLastSeen(); }, 60000);
+
+/* периодическое обновление профиля */
+setInterval(() => { if (currentUser) refreshPlayer(); }, 30000);
+</script>
+</body>
+</html>
