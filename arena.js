@@ -14,22 +14,18 @@
     { id: 'bot_gildarts', username: '💥 Гилдартс (Маг S-класса)', level: 18, guild: 'Fairy Tail', power: 1400, emoji: '💥' }
   ];
 
-  function injectArenaTab() {
-    if (document.getElementById('tabArenaBtn')) return;
-    const chatBtn = Array.from(document.querySelectorAll('button, div')).find(el => el.textContent && el.textContent.trim().includes('Чат') && el.parentElement && el.parentElement.children.length >= 4);
-    const nav = chatBtn ? chatBtn.parentElement : null;
-    if (!nav) return;
+    function injectArenaTab() {
+    const nav = document.querySelector('nav, .bottom-nav, #bottomNav') || document.querySelector('[data-tab]')?.parentElement;
+    if (!nav || document.getElementById('tabArenaBtn')) return;
 
-    const btn = chatBtn.cloneNode(true);
+    const btn = document.createElement('button');
     btn.id = 'tabArenaBtn';
-    btn.classList.remove('active');
-    btn.innerHTML = btn.innerHTML.replace('💬', '⚔️').replace('Чат', 'Арена');
-    if (!btn.innerHTML.includes('Арена')) btn.innerHTML = '<div style="font-size:18px;">⚔️</div><div style="font-size:11px;">Арена</div>';
+    btn.className = nav.querySelector('button')?.className || 'nav-btn';
+    btn.innerHTML = '<div style="font-size:18px;">⚔️</div><div style="font-size:11px;">Арена</div>';
     btn.onclick = openArenaScreen;
     nav.appendChild(btn);
 
-    const guildScr = document.getElementById('screenGuild');
-    const mainContainer = guildScr ? guildScr.parentElement : document.body;
+    const mainContainer = document.getElementById('screenGuild')?.parentElement || document.body;
     const screen = document.createElement('div');
     screen.id = 'screenArena';
     screen.style.cssText = 'display:none;padding-bottom:80px;';
@@ -42,7 +38,7 @@
       '<div id="arenaList"><div class="loading">Загрузка бойцов...</div></div>';
     mainContainer.appendChild(screen);
 
-    Array.from(nav.children).forEach(b => {
+    nav.querySelectorAll('button').forEach(b => {
       if (b.id !== 'tabArenaBtn') {
         b.addEventListener('click', () => {
           document.getElementById('screenArena').style.display = 'none';
@@ -51,6 +47,7 @@
       }
     });
   }
+
 
   function openArenaScreen() {
     document.querySelectorAll('[id^="screen"]').forEach(s => { s.style.display = 'none'; });
