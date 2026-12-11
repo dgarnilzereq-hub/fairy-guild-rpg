@@ -1199,5 +1199,14 @@ setInterval(() => { if (currentUser) updateLastSeen(); }, 60000);
 /* периодическое обновление профиля */
 setInterval(() => { if (currentUser) refreshPlayer(); }, 30000);
 </script>
+<script>
+window.db = db;
+window.QUESTS = QUESTS;
+window.refreshPlayer = refreshPlayer;
+window.showToast = showToast;
+Object.defineProperty(window, 'currentPlayer', { get: () => currentPlayer });
+Object.defineProperty(window, 'currentUser', { get: () => currentUser });
+</script>
+<script src="battle.js"></script>
 </body>
 </html>
