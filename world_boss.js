@@ -3,7 +3,7 @@
   if (typeof window === 'undefined' || !window.db) return;
 
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const MAX_BOSS_HP = 50000;
+  const MAX_BOSS_HP = 5000000;
 
   const ANIME_PORTRAITS = {
     flame_dragon: { bg: 'linear-gradient(135deg,#ff416c,#ff4b2b)', icon: '🔥', title: 'Огненный Дракон' },
