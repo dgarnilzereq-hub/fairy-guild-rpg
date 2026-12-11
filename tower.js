@@ -18,6 +18,8 @@
     '👑 Зереф: Тёмный Император'
   ];
 
+  let stopAutoClimb = false;
+
   function getFloorKey() {
     return 'ft_tower_floor_' + (window.currentUser ? window.currentUser.id : 'guest');
   }
@@ -45,7 +47,7 @@
     block.id = 'towerTrialBlock';
     block.style.cssText = 'margin-bottom:14px;';
     block.innerHTML =
-      '<h2 class="section-title">🗼 Райская Башня (Испытания)</h2>' +
+      '<h2 class="section-title">🗼 Райская Башня (Авто-штурм)</h2>' +
       '<div id="towerTrialCard" class="card" style="border:2px solid #8e2de2;background:linear-gradient(180deg,#1d1145,#141a3d);"></div>';
 
     const bossBlock = document.getElementById('worldBossBlock');
@@ -66,23 +68,22 @@
     card.innerHTML =
       '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">' +
         '<div class="card-title" style="margin:0;color:#d6a2ff;">Этаж ' + st.floor + ' / 100</div>' +
-        (st.isBoss ? '<span class="badge badge-legendary">🔥 БОСС ЭТАЖА</span>' : '<span class="badge badge-rare">Испытание</span>') +
+        (st.isBoss ? '<span class="badge badge-legendary">🔥 БОСС ЭТАЖА</span>' : '<span class="badge badge-rare">Авто-штурм</span>') +
       '</div>' +
       '<div style="font-size:14px;font-weight:700;margin-bottom:4px;">' + esc(st.guardName) + '</div>' +
       '<div class="card-meta" style="margin-bottom:10px;">' +
         '<span>⚔️ Мощь врага: ' + st.power + '</span>' +
         '<span style="color:#f5d76e;">Награда: 💰 +' + st.goldReward + ' · 💎 +' + st.gemReward + '</span>' +
       '</div>' +
-      '<button class="btn btn-gold" style="width:100%;padding:11px;font-weight:800;" onclick="window.startTowerFloor()">🗼 Штурмовать Этаж ' + st.floor + ' (Бесплатно ⚡ 0)</button>';
+      '<button class="btn btn-gold" style="width:100%;padding:11px;font-weight:800;" onclick="window.startTowerFloor()">🗼 Авто-штурм с ' + st.floor + ' этажа (⚡ 0)</button>';
   }
 
   window.startTowerFloor = async function () {
     const me = window.currentPlayer;
     if (!me || !window.currentUser) return;
 
-    const floor = getCurrentFloor();
+    let floor = getCurrentFloor();
     if (floor > 100) return window.showToast('🏆 Вы покорили все 100 этажей Башни!');
-    const st = getFloorStats(floor);
 
     const { data: heroes } = await window.db.from('heroes')
       .select('*')
@@ -93,11 +94,11 @@
 
     if (!heroes || !heroes.length) return window.showToast('Сначала призовите магов!');
 
+    stopAutoClimb = false;
     const myPower = heroes.reduce((s, h) => s + h.power, 0);
-    let myHp = myPower * 4;
-    let enemyHp = st.power * 4;
-    const maxMy = myHp;
-    const maxEn = enemyHp;
+    let totalGold = 0;
+    let totalGems = 0;
+    let clearedCount = 0;
 
     let modal = document.getElementById('towerModal');
     if (!modal) {
@@ -108,19 +109,28 @@
     }
     modal.style.display = 'flex';
     modal.innerHTML =
-      '<div style="font-size:18px;font-weight:800;color:#d6a2ff;margin-bottom:12px;">🗼 Райская Башня — Этаж ' + st.floor + '</div>' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">' +
+        '<div id="twHeader" style="font-size:17px;font-weight:800;color:#d6a2ff;">🗼 Райская Башня — Этаж ' + floor + '</div>' +
+        '<button id="twStopBtn" style="background:#c72e42;border:none;color:#fff;padding:6px 12px;border-radius:8px;font-size:12px;font-weight:700;">Стоп</button>' +
+      '</div>' +
       '<div class="card" style="margin-bottom:8px;">' +
         '<div style="font-weight:700;">🛡️ Отряд ' + esc(me.username) + ' (Мощь: ' + myPower + ')</div>' +
-        '<div style="height:8px;background:#0a0e27;border-radius:4px;overflow:hidden;margin:6px 0;"><div id="twMyBar" style="height:100%;width:100%;background:#2ecc71;transition:width 0.3s;"></div></div>' +
-        '<div id="twMyTxt" style="font-size:12px;color:#8b92b8;">HP ' + myHp + ' / ' + maxMy + '</div>' +
+        '<div style="height:8px;background:#0a0e27;border-radius:4px;overflow:hidden;margin:6px 0;"><div id="twMyBar" style="height:100%;width:100%;background:#2ecc71;transition:width 0.2s;"></div></div>' +
+        '<div id="twMyTxt" style="font-size:12px;color:#8b92b8;">HP</div>' +
       '</div>' +
       '<div class="card" style="margin-bottom:10px;border:1px solid #8e2de2;">' +
-        '<div style="font-weight:700;">' + esc(st.guardName) + ' (Мощь: ' + st.power + ')</div>' +
-        '<div style="height:8px;background:#0a0e27;border-radius:4px;overflow:hidden;margin:6px 0;"><div id="twEnBar" style="height:100%;width:100%;background:#8e2de2;transition:width 0.3s;"></div></div>' +
-        '<div id="twEnTxt" style="font-size:12px;color:#8b92b8;">HP ' + enemyHp + ' / ' + maxEn + '</div>' +
+        '<div id="twEnemyName" style="font-weight:700;">Страж</div>' +
+        '<div style="height:8px;background:#0a0e27;border-radius:4px;overflow:hidden;margin:6px 0;"><div id="twEnBar" style="height:100%;width:100%;background:#8e2de2;transition:width 0.2s;"></div></div>' +
+        '<div id="twEnTxt" style="font-size:12px;color:#8b92b8;">HP</div>' +
       '</div>' +
       '<div id="twLog" style="flex:1;background:#141a3d;border-radius:10px;padding:10px;overflow-y:auto;font-size:13px;line-height:1.5;margin-bottom:10px;"></div>' +
-      '<button id="twCloseBtn" class="btn btn-gold" style="display:none;width:100%;padding:12px;font-weight:800;">Продолжить</button>';
+      '<button id="twCloseBtn" class="btn btn-gold" style="display:none;width:100%;padding:12px;font-weight:800;">Забрать награду и выйти</button>';
+
+    document.getElementById('twStopBtn').onclick = () => {
+      stopAutoClimb = true;
+      document.getElementById('twStopBtn').textContent = 'Остановка...';
+      document.getElementById('twStopBtn').disabled = true;
+    };
 
     const logEl = document.getElementById('twLog');
     const addLog = t => {
@@ -131,39 +141,68 @@
       logEl.scrollTop = logEl.scrollHeight;
     };
 
-    addLog('🗼 Штурм ' + st.floor + '-го этажа начался!');
-    await sleep(450);
+    while (floor <= 100 && !stopAutoClimb) {
+      const st = getFloorStats(floor);
+      document.getElementById('twHeader').textContent = '🗼 Райская Башня — Этаж ' + st.floor;
+      document.getElementById('twEnemyName').textContent = st.guardName + ' (Мощь: ' + st.power + ')';
 
-    while (myHp > 0 && enemyHp > 0) {
-      const d1 = Math.floor(myPower * (0.9 + Math.random() * 0.35));
-      enemyHp = Math.max(0, enemyHp - d1);
-      document.getElementById('twEnBar').style.width = ((enemyHp / maxEn) * 100) + '%';
-      document.getElementById('twEnTxt').textContent = 'HP ' + enemyHp + ' / ' + maxEn;
-      addLog('🔥 Ваш отряд атакует: <b style="color:#f5d76e;">-' + d1 + ' HP</b>');
-      await sleep(450);
-      if (enemyHp <= 0) break;
+      let myHp = myPower * 4;
+      let enemyHp = st.power * 4;
+      const maxMy = myHp;
+      const maxEn = enemyHp;
 
-      const d2 = Math.floor(st.power * (0.85 + Math.random() * 0.35));
-      myHp = Math.max(0, myHp - d2);
-      document.getElementById('twMyBar').style.width = ((myHp / maxMy) * 100) + '%';
+      document.getElementById('twMyBar').style.width = '100%';
+      document.getElementById('twEnBar').style.width = '100%';
       document.getElementById('twMyTxt').textContent = 'HP ' + myHp + ' / ' + maxMy;
-      addLog('💥 Страж этажа наносит <b style="color:#ff6b6b;">-' + d2 + ' HP</b>');
-      await sleep(450);
+      document.getElementById('twEnTxt').textContent = 'HP ' + enemyHp + ' / ' + maxEn;
+
+      addLog('<b style="color:#d6a2ff;">━━━ Этаж ' + st.floor + ': ' + esc(st.guardName) + ' ━━━</b>');
+      await sleep(300);
+
+      while (myHp > 0 && enemyHp > 0) {
+        const d1 = Math.floor(myPower * (0.9 + Math.random() * 0.35));
+        enemyHp = Math.max(0, enemyHp - d1);
+        document.getElementById('twEnBar').style.width = ((enemyHp / maxEn) * 100) + '%';
+        document.getElementById('twEnTxt').textContent = 'HP ' + enemyHp + ' / ' + maxEn;
+        addLog('🔥 Ваш отряд: <b style="color:#f5d76e;">-' + d1 + ' HP</b>');
+        await sleep(220);
+        if (enemyHp <= 0) break;
+
+        const d2 = Math.floor(st.power * (0.85 + Math.random() * 0.35));
+        myHp = Math.max(0, myHp - d2);
+        document.getElementById('twMyBar').style.width = ((myHp / maxMy) * 100) + '%';
+        document.getElementById('twMyTxt').textContent = 'HP ' + myHp + ' / ' + maxMy;
+        addLog('💥 Страж: <b style="color:#ff6b6b;">-' + d2 + ' HP</b>');
+        await sleep(220);
+      }
+
+      if (myHp > 0) {
+        clearedCount++;
+        totalGold += st.goldReward;
+        totalGems += st.gemReward;
+        floor++;
+        localStorage.setItem(getFloorKey(), String(floor));
+        addLog('<b style="color:#2ecc71;">✅ Этаж ' + st.floor + ' пройден! (+' + st.goldReward + ' 💰, +' + st.gemReward + ' 💎)</b>');
+        await sleep(450);
+      } else {
+        addLog('<br><b style="color:#ff6b6b;font-size:14px;">💀 Поражение на ' + st.floor + '-м этаже!</b>');
+        break;
+      }
     }
 
-    const won = myHp > 0;
-    if (won) {
-      localStorage.setItem(getFloorKey(), String(floor + 1));
+    if (clearedCount > 0) {
+      const freshPlayer = window.currentPlayer || me;
       await window.db.from('players').update({
-        gold: me.gold + st.goldReward,
-        gems: me.gems + st.gemReward
+        gold: freshPlayer.gold + totalGold,
+        gems: freshPlayer.gems + totalGems
       }).eq('id', window.currentUser.id);
       if (window.refreshPlayer) await window.refreshPlayer();
-      addLog('<br><b style="color:#2ecc71;font-size:15px;">🏆 ЭТАЖ ' + st.floor + ' ПРОЙДЕН! Награда: +' + st.goldReward + ' 💰 и +' + st.gemReward + ' 💎</b>');
-    } else {
-      addLog('<br><b style="color:#ff6b6b;font-size:15px;">💀 СТРАЖ СЛИШКОМ СИЛЁН! Прокачайте магов в отряде и попробуйте снова.</b>');
+      addLog('<br><b style="color:#f5d76e;font-size:15px;">🏆 Итог штурма: пройдено этажей ' + clearedCount + ' (+' + totalGold + ' 💰 и +' + totalGems + ' 💎)!</b>');
+    } else if (stopAutoClimb) {
+      addLog('<br><b style="color:#8b92b8;">⏸️ Штурм остановлен.</b>');
     }
 
+    document.getElementById('twStopBtn').style.display = 'none';
     const cBtn = document.getElementById('twCloseBtn');
     cBtn.style.display = 'block';
     cBtn.onclick = () => {
