@@ -277,7 +277,7 @@
   }
 
   async function finishBattle(won) {
-    if (!battleState || battleState.over) return;
+    battleState.over = true;
     battleState.over = true;
     const q = battleState.quest;
     const p = window.currentPlayer;
@@ -299,23 +299,20 @@
     updateEnergyButtonVisibility();
   }
 
-  function init() {
+    function init() {
     injectEnergyButton();
-    const origDoQuest = window.doQuest;
-    window.doQuest = async function (questId) {
-      const quest = (window.QUESTS || []).find(x => x.id === questId);
-      if (!quest) return typeof origDoQuest === 'function' ? origDoQuest(questId) : null;
-      if (!window.currentPlayer || window.currentPlayer.energy < quest.energy) { window.showToast('Недостаточно энергии ⚡'); return; }
-      await startBattle(quest);
-    };
-    if (typeof window.refreshPlayer === 'function') {
-      const origRefresh = window.refreshPlayer;
-      window.refreshPlayer = async function () {
-        const r = await origRefresh.apply(this, arguments);
-        updateEnergyButtonVisibility();
-        return r;
-      };
-    }
+    document.addEventListener('click', function (e) {
+      const btn = e.target.closest('button');
+      if (!btn) return;
+      const oc = btn.getAttribute('onclick') || '';
+      const m = oc.match(/doQuest\(['"]([^'"]+)['"]\)/);
+      if (m) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        const quest = (window.QUESTS || []).find(x => x.id === m[1]);
+        if (quest) startBattle(quest);
+      }
+    }, true);
     updateEnergyButtonVisibility();
     setInterval(() => { injectEnergyButton(); updateEnergyButtonVisibility(); }, 3000);
   }
