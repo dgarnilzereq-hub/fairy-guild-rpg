@@ -166,7 +166,7 @@
     allies[mainSlot] = {
       slot: mainSlot, hero_key: 'flame_dragon', name: p.username || 'Главный Герой',
       circle: '👑 Лидер', emoji: '👑', img: HERO_IMG_MAP.flame_dragon,
-      isMainHero: true, maxHp: mainPower * 5, hp: mainPower * 5, atk: mainPower, rage: 0, cd: new Array(3).fill(0) , shield: 0
+      isMainHero: true, maxHp: mainPower * 5, hp: mainPower * 5, atk: mainPower, rage: 0, cd: new Array(3).fill(0), shield: 0
     };
 
     const freeSlots = { front: [0, 1].filter(s => s !== mainSlot), mid: [3].filter(s => s !== mainSlot), back: [4, 5].filter(s => s !== mainSlot) };
