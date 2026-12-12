@@ -185,7 +185,7 @@
         slot: idx, hero_key: h.hero_key, name: h.name, circle: role.circle,
         emoji: '🧙', img: HERO_IMG_MAP[h.hero_key] || '', isMainHero: false,
         maxHp: Math.max(80, Math.floor(h.power * role.hpMult)), hp: Math.max(80, Math.floor(h.power * role.hpMult)),
-        atk: Math.floor(h.power * role.atkMult), rage: 0, cd:, shield: 0
+        atk: Math.floor(h.power * role.atkMult), rage: 0, cd: new Array(3).fill(0), shield: 0
       };
     });
 
