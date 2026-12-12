@@ -213,3 +213,133 @@
     if (!instantFinish) await sleep(400);
     runBattleLoop();
   }
+  async function runBattleLoop() {
+    while (battleState && !battleState.over) {
+      for (const ally of battleState.allies) {
+        if (!battleState || battleState.over || ally.hp <= 0) continue;
+        if (!battleState.enemies.some(e => e.hp > 0)) break;
+
+        if (!Array.isArray(ally.cd)) ally.cd = new Array(3).fill(0);
+        ally.cd = ally.cd.map(c => Math.max(0, c - 1));
+        ally.rage = Math.min(100, ally.rage + 35);
+
+        let sk = null;
+        if (window.getHeroSkillLoadout && window.getSkillById) {
+          const ld = window.getHeroSkillLoadout(ally.hero_key, ally.isMainHero);
+          if (ally.rage >= 100 && ld.ult) {
+            sk = window.getSkillById(ld.ult, ally.hero_key);
+            ally.rage = 0;
+          } else {
+            for (let s = 0; s < 3; s++) {
+              if (ld.slots[s] && ally.cd[s] === 0) {
+                sk = window.getSkillById(ld.slots[s], ally.hero_key);
+                if (sk) { ally.cd[s] = sk.cd || 2; break; }
+              }
+            }
+          }
+        }
+
+        const targets = window.resolveMagicTargets
+          ? window.resolveMagicTargets(sk ? sk.target : 'single', battleState.enemies)
+          : [battleState.enemies.find(e => e.hp > 0)].filter(Boolean);
+
+        const title = sk ? sk.name : 'Обычный удар';
+        if (sk) showSkillBanner(ally.name + ': ' + title);
+
+        let total = 0;
+        for (const t of targets) {
+          let dmg = Math.floor(ally.atk * (sk ? sk.mult : 1.0) * (0.9 + Math.random() * 0.25));
+          if (t.armorBreak > 0) dmg = Math.floor(dmg * 1.35);
+          t.hp = Math.max(0, t.hp - dmg);
+          total += dmg;
+          if (sk?.effect === 'burn' || sk?.effect === 'burn_heavy') t.burn = 2;
+          if (sk?.effect === 'freeze') t.freeze = 1;
+          if (sk?.effect === 'armor_break') t.armorBreak = 2;
+        }
+
+        if (sk?.effect === 'heal_ally') {
+          const low = battleState.allies.filter(a => a.hp > 0).sort((a, b) => (a.hp / a.maxHp) - (b.hp / b.maxHp)).at(0);
+          if (low) low.hp = Math.min(low.maxHp, low.hp + Math.floor(ally.atk * 0.9));
+        } else if (sk?.effect === 'heal_team') {
+          battleState.allies.forEach(a => { if (a.hp > 0) a.hp = Math.min(a.maxHp, a.hp + Math.floor(ally.atk * 0.6)); });
+        } else if (sk?.effect === 'shield' || sk?.effect === 'shield_team') {
+          ally.shield = 1;
+        }
+
+        log(ally.name + ' [' + title + '] -> ' + total + ' урона');
+        renderArena();
+        if (!instantFinish) await sleep(350);
+        if (!battleState.enemies.some(e => e.hp > 0)) { await finishBattle(true); return; }
+      }
+
+      for (const en of battleState.enemies) {
+        if (!battleState || battleState.over || en.hp <= 0) continue;
+        if (en.burn > 0) { en.hp = Math.max(0, en.hp - Math.floor(en.maxHp * 0.08)); en.burn--; if (en.hp <= 0) { renderArena(); continue; } }
+        if (en.armorBreak > 0) en.armorBreak--;
+        if (en.freeze > 0) { en.freeze--; log(en.name + ' заморожен!'); continue; }
+
+        const alive = battleState.allies.filter(a => a.hp > 0);
+        if (!alive.length) { await finishBattle(false); return; }
+
+        const front = alive.filter(a => a.slot < 2);
+        const mid = alive.filter(a => a.slot === 2 || a.slot === 3);
+        const pool = front.length ? front : (mid.length ? mid : alive);
+        const target = pool[rnd(0, pool.length - 1)];
+
+        let eDmg = Math.floor(en.atk * (0.85 + Math.random() * 0.3));
+        if (target.shield > 0) { eDmg = Math.floor(eDmg * 0.4); target.shield = 0; }
+        target.hp = Math.max(0, target.hp - eDmg);
+
+        log(en.name + ' -> ' + target.name + ': -' + eDmg);
+        renderArena();
+        if (!instantFinish) await sleep(280);
+        if (!battleState.allies.some(a => a.hp > 0)) { await finishBattle(false); return; }
+      }
+    }
+  }
+
+  async function finishBattle(won) {
+    if (!battleState) return;
+    battleState.over = true;
+    const q = battleState.quest;
+    const p = window.currentPlayer;
+    const newEnergy = Math.max(0, p.energy - q.energy);
+    let newXp = p.xp, newLevel = p.level, newGold = p.gold;
+    if (won) {
+      newXp += q.xp;
+      newGold += q.gold;
+      while (newXp >= newLevel * 100) { newXp -= newLevel * 100; newLevel++; }
+    }
+    await window.db.from('players').update({ energy: newEnergy, xp: newXp, level: newLevel, gold: newGold, last_seen: new Date().toISOString() }).eq('id', window.currentUser.id);
+
+    let dropTxt = '';
+    if (won && typeof addRewardsToPlayer === 'function') {
+      const isBoss = q.id === 'q4' || q.id === 'q5';
+      const loot = [{ id: 'magic_ore', name: '💎 Магический осколок', rarity: 'common', qty: 1, desc: 'Добыча за победу' }];
+      if (isBoss) loot.push({ id: 'boss_relic', name: '👑 Реликвия Босса', rarity: 'epic', qty: 1, desc: 'Трофей за победу над боссом' });
+      await addRewardsToPlayer({ items: loot });
+      dropTxt = isBoss ? ' + 💎 и 👑 в 🎒!' : ' + 💎 в 🎒!';
+    }
+
+    document.getElementById('battleResult').style.display = 'flex';
+    document.getElementById('battleResultText').textContent = won ? '🏆 ПОБЕДА!' : '💀 ПОРАЖЕНИЕ';
+    document.getElementById('battleResultRewards').textContent = won
+      ? '+' + q.gold + ' 💰, +' + q.xp + ' XP, -' + q.energy + ' ⚡' + dropTxt
+      : 'Награда не получена. -' + q.energy + ' ⚡';
+    if (window.refreshPlayer) await window.refreshPlayer();
+  }
+
+  document.addEventListener('click', function (e) {
+    const btn = e.target.closest('button');
+    if (!btn) return;
+    const m = (btn.getAttribute('onclick') || '').match(/doQuest\(['"]([^'"]+)['"]\)/);
+    if (m) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const quest = (window.QUESTS || []).find(x => x.id === m[1]);
+      if (quest) startBattle(quest);
+    }
+  }, true);
+
+  setInterval(injectEnergyButton, 3000);
+})();
