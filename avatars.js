@@ -78,5 +78,27 @@
     });
   }
 
+    // Принудительный фикс вкладки "Чат" в нижнем меню
+  document.addEventListener('click', function (e) {
+    const btn = e.target.closest('#bottomNav button, .nav-btn');
+    if (!btn) return;
+    if (btn.textContent.includes('Чат') || btn.dataset.screen === 'screenChat') {
+      document.querySelectorAll('#content > div, .screen').forEach(s => {
+        s.style.display = 'none';
+        s.classList.remove('active');
+      });
+      const chatScreen = document.getElementById('screenChat');
+      if (chatScreen) {
+        chatScreen.style.display = 'block';
+        chatScreen.classList.add('active');
+      }
+      document.querySelectorAll('#bottomNav button, .nav-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      if (typeof window.loadChat === 'function') window.loadChat();
+      if (typeof window.subscribeChat === 'function') window.subscribeChat();
+    }
+  }, true);
+
   setInterval(applyAnimeAvatars, 600);
 })();
+
