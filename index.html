@@ -1060,9 +1060,6 @@ setInterval(() => {
 setInterval(() => {
   if (currentUser) refreshPlayer();
 }, 30000);
-</script>
-</body>
-</html>
 async function doSummon() {
   if (!currentPlayer || currentPlayer.gems < 50) { showToast('Нужно 50 кристаллов 💎'); return; }
   const btn = document.getElementById('summonBtn');
