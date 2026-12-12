@@ -149,12 +149,13 @@ function renderInventoryUI() {
   modal.style.display = 'flex';
 }
 
-// Автоматическая кнопка Рюкзака внизу справа
+// Автоматическая кнопка Рюкзака вверху справа (не мешает чату и нижним кнопкам)
 window.addEventListener('DOMContentLoaded', () => {
   const btn = document.createElement('button');
+  btn.id = 'floatingInvBtn';
   btn.textContent = '🎒';
   btn.title = 'Инвентарь';
-  btn.style.cssText = 'position:fixed;right:14px;bottom:76px;z-index:90;width:48px;height:48px;border-radius:50%;border:2px solid var(--gold);background:var(--card2);font-size:22px;box-shadow:0 4px 12px rgba(0,0,0,0.5);cursor:pointer;';
+  btn.style.cssText = 'position:fixed;right:12px;top:68px;z-index:90;width:42px;height:42px;border-radius:50%;border:2px solid var(--gold);background:var(--card2);font-size:20px;box-shadow:0 4px 12px rgba(0,0,0,0.5);cursor:pointer;';
   btn.onclick = renderInventoryUI;
   document.body.appendChild(btn);
 });
