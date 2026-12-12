@@ -99,6 +99,19 @@
     }
   }, true);
 
+    // Мгновенное обновление уровня и урона героев после нажатия на кнопку прокачки
+  document.addEventListener('click', function (e) {
+    const btn = e.target.closest('button');
+    if (!btn) return;
+    const txt = btn.textContent || '';
+    if (txt.includes('Улучшить') || /\bx(3|5|10)\b/.test(txt)) {
+      setTimeout(() => {
+        if (typeof window.loadHeroes === 'function') window.loadHeroes();
+        if (typeof window.renderFormation === 'function') window.renderFormation();
+        if (typeof window.refreshPlayer === 'function') window.refreshPlayer();
+      }, 450);
+    }
+  });
+
   setInterval(applyAnimeAvatars, 600);
 })();
-
