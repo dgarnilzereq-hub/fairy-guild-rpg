@@ -144,3 +144,18 @@
     }
   }, 1000);
 })();
+  // Подключаем класс и блокировку магии к бою без редактирования battle.js
+  setInterval(() => {
+    const mc = window.getMainHeroProfile ? window.getMainHeroProfile() : null;
+    if (!mc || !window.MAIN_HERO_CLASSES) return;
+    const cls = window.MAIN_HERO_CLASSES[mc.classId];
+    if (!cls) return;
+
+    if (typeof UNIQUE_HERO_SKILLS !== 'undefined') UNIQUE_HERO_SKILLS.flame_dragon = cls.skill;
+    if (typeof HERO_ULTIMATES_DB !== 'undefined') HERO_ULTIMATES_DB.flame_dragon = cls.ult;
+
+    const leaderCard = document.querySelector('#bAllyFormation img[src="IMG_2709.webp"]');
+    if (leaderCard && mc.portrait && !leaderCard.src.endsWith(mc.portrait)) {
+      leaderCard.src = mc.portrait;
+    }
+  }, 400);
